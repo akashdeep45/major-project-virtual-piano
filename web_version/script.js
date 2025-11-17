@@ -2459,7 +2459,15 @@ const captureBtn = document.getElementById('capture-btn');
 const likeMask = document.getElementById('make-mask');
 const capturedImg = document.getElementById('captured-img');
 const rawCanvas = document.getElementById('raw-canvas');
-const ctxRaw = rawCanvas.getContext('2d');
+
+// Initialize canvas context
+let ctxRaw = null;
+if (rawCanvas) {
+  ctxRaw = rawCanvas.getContext('2d');
+  // Set initial canvas dimensions
+  rawCanvas.width = VIDEO_WIDTH;
+  rawCanvas.height = VIDEO_HEIGHT;
+}
 
 async function loadModel() {
   console.log('Loading ONNX model...');
@@ -2485,24 +2493,40 @@ function preprocessImage(canvas) {
 }
 
 function renderRawMask(predMask, w, h) {
+  // Ensure canvas and context are available
+  if (!rawCanvas || !ctxRaw) {
+    console.error('rawCanvas or ctxRaw not found');
+    return;
+  }
+  
   rawCanvas.width = VIDEO_WIDTH;
   rawCanvas.height = VIDEO_HEIGHT;
+  
   const temp = document.createElement('canvas');
   temp.width = w;
   temp.height = h;
   const tempCtx = temp.getContext('2d');
   const rawData = new Uint8ClampedArray(w * h * 4);
+  
   for (let i = 0; i < w * h; i++) {
-    const color = CLASS_COLORS[predMask[i]];
-    rawData[i * 4 + 0] = color[0];
-    rawData[i * 4 + 1] = color[1];
-    rawData[i * 4 + 2] = color[2];
-    rawData[i * 4 + 3] = 255;
+    const color = CLASS_COLORS[predMask[i]] || [0, 0, 0];
+    rawData[i * 4 + 0] = color[0]; // R
+    rawData[i * 4 + 1] = color[1]; // G
+    rawData[i * 4 + 2] = color[2]; // B
+    rawData[i * 4 + 3] = 255;      // A
   }
+  
   const imageData = new ImageData(rawData, w, h);
   tempCtx.putImageData(imageData, 0, 0);
+  
+  // Clear and draw the mask to raw-canvas
   ctxRaw.clearRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
   ctxRaw.drawImage(temp, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+  
+  // Mark mask as generated
+  maskGenerated = true;
+  
+  console.log('Mask rendered to raw-canvas:', w, 'x', h, 'scaled to', VIDEO_WIDTH, 'x', VIDEO_HEIGHT);
 }
 
 async function runInference(canvas) {
@@ -2528,20 +2552,36 @@ async function runInference(canvas) {
   renderRawMask(predMask, w, h);
 }
 
+// Helper function to update button text with new structure
+function updateButtonText(button, text, icon = null) {
+  const span = button.querySelector('span:not(.btn-icon):not(.btn-badge)');
+  if (span) {
+    span.textContent = text;
+  } else {
+    button.textContent = text;
+  }
+  if (icon) {
+    const iconSpan = button.querySelector('.btn-icon');
+    if (iconSpan) {
+      iconSpan.textContent = icon;
+    }
+  }
+}
+
 captureBtn.addEventListener('click', async () => {
   if (!modelLoaded) {
     captureBtn.disabled = true;
-    captureBtn.textContent = 'Loading Model...';
+    updateButtonText(captureBtn, 'Loading Model...', '⏳');
     try {
       session = await loadModel();
       modelLoaded = true;
-      captureBtn.textContent = 'Play on paper (1)';
+      updateButtonText(captureBtn, 'Play on Paper', '📄');
       captureBtn.disabled = false;
       likeMask.disabled = false;
       console.log('Model loaded successfully');
     } catch (e) {
       console.error('Model load error:', e);
-      captureBtn.textContent = 'Model Load Failed - Check console';
+      updateButtonText(captureBtn, 'Model Load Failed', '❌');
       captureBtn.disabled = false;
       alert('Failed to load model. Make sure model.onnx exists in the web_version folder.');
       return;
@@ -2549,7 +2589,7 @@ captureBtn.addEventListener('click', async () => {
   }
   
   // Check if video is ready
-  if (video.readyState < 2) {
+  if (!video || video.readyState < 2) {
     alert('Camera not ready. Please wait for camera to load.');
     return;
   }
@@ -2562,13 +2602,21 @@ captureBtn.addEventListener('click', async () => {
     ctx.drawImage(video, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
     capturedImg.src = canvas.toDataURL('image/png');
     
-    captureBtn.textContent = 'Processing...';
+    updateButtonText(captureBtn, 'Processing...', '⚙️');
     await runInference(canvas);
-    captureBtn.textContent = 'Play on paper (1)';
-    console.log('Inference completed');
+    updateButtonText(captureBtn, 'Play on Paper', '📄');
+    console.log('Inference completed - Mask rendered to raw-canvas');
+    
+    // Ensure raw-canvas is visible and enable mask button
+    if (rawCanvas) {
+      rawCanvas.style.display = 'block';
+      rawCanvas.style.width = '100%';
+      rawCanvas.style.height = '100%';
+      likeMask.disabled = false;
+    }
   } catch (e) {
     console.error('Capture/Inference error:', e);
-    captureBtn.textContent = 'Error - Try Again';
+    updateButtonText(captureBtn, 'Error - Try Again', '⚠️');
     alert('Error processing image: ' + e.message);
   }
 });
@@ -2600,14 +2648,28 @@ function makeOpenCvReady() {
   });
 }
 
+// Track if mask has been generated
+let maskGenerated = false;
+
 likeMask.addEventListener('click', async () => {
-  likeMask.innerText = "Loading OpenCV...";
+  // Check if mask has been generated
+  if (!maskGenerated || !rawCanvas || rawCanvas.width === 0) {
+    alert('Please capture and process an image first using "Play on Paper" button.');
+    return;
+  }
+  
+  updateButtonText(likeMask, 'Loading OpenCV...', '⏳');
+  likeMask.disabled = true;
+  
   try {
     await makeOpenCvReady();
-    likeMask.innerText = "Like the mask? (2)";
+    updateButtonText(likeMask, 'Applying Mask...', '⚙️');
     handleMakeMask();
   } catch (err) {
-    likeMask.innerText = "Failed !";
+    console.error('OpenCV load error:', err);
+    updateButtonText(likeMask, 'Failed!', '❌');
+    likeMask.disabled = false;
+    alert('Failed to load OpenCV. Please check your internet connection.');
   }
 });
 
@@ -2815,15 +2877,15 @@ function processImage() {
   updateKeyboardMapping();
 
   // Show success message
-  likeMask.textContent = "Keys Detected! ✓";
-  likeMask.style.backgroundColor = '#4CAF50';
+  updateButtonText(likeMask, 'Keys Detected! ✓', '✅');
+  likeMask.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
   likeMask.style.color = 'white';
 
   setTimeout(() => {
-    likeMask.textContent = "Like the mask? (2)";
-    likeMask.style.backgroundColor = '';
+    updateButtonText(likeMask, 'Apply Mask', '🎭');
+    likeMask.style.background = '';
     likeMask.style.color = '';
-  }, 2000);
+  }, 3000);
   
   src.delete();
 }

@@ -3,11 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Virtual Piano - Play with Hand Tracking</title>
+    <meta name="description" content="Play piano using hand gestures and computer vision. Experience music in a whole new way!">
     <link rel="stylesheet" href="style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script type="module" src="script.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
@@ -15,13 +16,23 @@
 </head>
 <body>
     <button id="sidebarToggle" class="sidebar-toggle" aria-controls="controlSidebar" aria-expanded="false">
-        ☰ Controls
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+        </svg>
+        <span>Controls</span>
     </button>
     <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
     <aside id="controlSidebar" class="sidebar" aria-label="Piano control sidebar">
         <div class="sidebar-header">
-            <h2>Control Center</h2>
-            <button id="sidebarClose" class="sidebar-close" aria-label="Close controls">×</button>
+            <div class="header-content">
+                <div class="header-icon">🎹</div>
+                <h2>Control Center</h2>
+            </div>
+            <button id="sidebarClose" class="sidebar-close" aria-label="Close controls">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M18 6L6 18M6 6l12 12"/>
+                </svg>
+            </button>
         </div>
         <div class="sidebar-body">
             <section class="control-section">
@@ -159,9 +170,20 @@
                 <canvas id="layout-canvas"></canvas>
             </div>
             <div class="btns">
-                <button id="dummy-layout">Play in the air</button>
-                <button id="capture-btn">Play on paper (1)</button>
-                <button id="make-mask" disabled>Like the mask? (2)</button>
+                <button id="dummy-layout" class="btn-primary">
+                    <span class="btn-icon">✨</span>
+                    <span>Play in the Air</span>
+                </button>
+                <button id="capture-btn" class="btn-secondary">
+                    <span class="btn-icon">📄</span>
+                    <span>Play on Paper</span>
+                    <span class="btn-badge">1</span>
+                </button>
+                <button id="make-mask" disabled class="btn-tertiary">
+                    <span class="btn-icon">🎭</span>
+                    <span>Apply Mask</span>
+                    <span class="btn-badge">2</span>
+                </button>
             </div> 
         </div>
         <div class="right">
@@ -173,9 +195,15 @@
                     <canvas id="raw-canvas"></canvas>
                 </div>
             </div>
-            <br>
-                <span class="note-display">Playing 🎵🎹: <span id="note-display"></span></span>
-            <br>
+            <div class="note-display-container">
+                <div class="note-display">
+                    <div class="note-icon">🎵</div>
+                    <div class="note-content">
+                        <div class="note-label">Currently Playing</div>
+                        <div class="note-value" id="note-display">—</div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
     <footer class="app-footer">
